@@ -1,39 +1,117 @@
 import os
+import time
 import requests
+import numpy as np
 import xarray as xr
+
 from dotenv import load_dotenv
+from pydap.client import open_url
 
 load_dotenv()
 
-url = (
-    "https://thredds.lsasvcs.ipma.pt/thredds/dap4/"
-    "MSG/MDFAPAR/NETCDF/2004/01/19/"
-    "NETCDF4_LSASAF_MSG_FAPAR_MSG-Disk_200401190000.nc"
+AUTH = (
+    os.environ["LSASAF_USERNAME"],
+    os.environ["LSASAF_PASSWORD"]
 )
+
+URL = (
+    "https://thredds.lsasvcs.ipma.pt/thredds/dap4/"
+    "MSG/MDFAPAR/NETCDF/2004/02/19/"
+    "NETCDF4_LSASAF_MSG_FAPAR_MSG-Disk_200402190000.nc"
+)
+
+# West, South, East, North
+BBOX = [-17.3, 12.2, -11.2, 16.8]
+
+start = time.perf_counter()
 
 with requests.Session() as session:
 
-    session.auth = (
-        os.environ["LSASAF_USERNAME"],
-        os.environ["LSASAF_PASSWORD"]
+    session.auth = AUTH
+
+    # Open remote dataset
+    remote = open_url(
+        URL,
+        protocol="dap4",
+        session=session,
+        get_kwargs={"auth": AUTH},
+        timeout=120
     )
 
-    # Check metadata
-    response = session.get(url + ".dmr", timeout=60)
+    print("Metadata time:", round(time.perf_counter() - start, 2), "s")
 
-    print("HTTP status:", response.status_code)
-    response.raise_for_status()
-    print(response.text[:1000])
+    # Retrieve coordinate arrays
+    coords = xr.Dataset(
+        coords={
+            name: (
+                name,
+                np.asarray(remote[name][:].data),
+                dict(remote[name].attributes)
+            )
+            for name in ["lat", "lon", "time"]
+        }
+    )
 
-    # Explicitly use DAP4
-    dap4_url = url.replace("https://", "dap4://", 1)
+    coords = xr.decode_cf(coords)
 
-    with xr.open_dataset(
-        dap4_url,
-        engine="pydap",
-        backend_kwargs={"session": session, "timeout": 120}
-    ) as ds:
+    lat = coords.lat.values
+    lon = coords.lon.values
 
-        print(ds)
-        print("Variables:", list(ds.data_vars))
-        print("Coordinates:", list(ds.coords))
+    # Identify spatial indices
+    west, south, east, north = BBOX
+
+    yi = np.where((lat >= south) & (lat <= north))[0]
+    xi = np.where((lon >= west) & (lon <= east))[0]
+
+    if not len(yi) or not len(xi):
+        raise ValueError("AOI outside dataset extent")
+
+    ys = slice(yi.min(), yi.max() + 1)
+    xs = slice(xi.min(), xi.max() + 1)
+
+    print("Latitude slice:", ys)
+    print("Longitude slice:", xs)
+
+    # Retrieve only the required spatial subset
+    start_subset = time.perf_counter()
+
+    values = np.asarray(
+        remote["FAPAR"][:, ys, xs].data
+    )
+
+    print("Retrieval time:",
+          round(time.perf_counter() - start_subset, 2), "s")
+
+    # Preserve source variable attributes
+    attrs = dict(remote["FAPAR"].attributes)
+
+    # CRS variable is not retrieved in this minimal test
+    attrs.pop("grid_mapping", None)
+
+    # Construct Xarray dataset
+    ds = xr.Dataset(
+        data_vars={
+            "FAPAR": (
+                ("time", "lat", "lon"),
+                values,
+                attrs
+            )
+        },
+        coords=coords.isel(lat=ys, lon=xs).coords
+    )
+
+    # Apply scale factor, offset and fill-value masking
+    ds = xr.decode_cf(ds)
+
+print("\nRegional dataset:")
+print(ds)
+
+print("\nMinimum:", float(ds.FAPAR.min()))
+print("Maximum:", float(ds.FAPAR.max()))
+print("Memory:", round(ds.nbytes / 1024**2, 3), "MiB")
+print("Total time:", round(time.perf_counter() - start, 2), "s")
+
+ds.FAPAR.isel(time=0).plot()
+
+import matplotlib.pyplot as plt
+plt.show()
