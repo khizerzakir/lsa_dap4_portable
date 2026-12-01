@@ -1,0 +1,8 @@
+services:
+  pilot:
+    build: .
+    env_file: .env
+    volumes:
+      - ./runs:/app/runs
+      - ./assets.csv:/app/assets.csv
+      - ./config.yaml:/app/config.yaml

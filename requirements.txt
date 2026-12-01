@@ -1,0 +1,12 @@
+xarray>=2026.4
+pydap>=3.5.8
+zarr>=3.1,<4
+numpy
+h5netcdf
+h5py
+requests
+python-dotenv
+pyyaml
+psutil
+geopandas
+pyarrow

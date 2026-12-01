@@ -1,0 +1,8 @@
+month: '2015-06'
+bbox: [-17.3, 12.2, -11.2, 16.8]
+products:
+  FAPAR: {variable: null, match: MDFAPAR}
+  LAI: {variable: null, match: MDLAI}
+  METREF: {variable: null, match: METREF}
+chunk: [1, 128, 128]
+shard: [8, 256, 256]
