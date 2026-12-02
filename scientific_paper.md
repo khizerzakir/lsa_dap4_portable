@@ -1,6 +1,4 @@
-# From Download to Data Access: OPeNDAP-Based Climate Data Cubes for Interdisciplinary Research
-
-Dec 2, 2026 · @AK
+# Open Cloud-Native Climate Data Cube For Interdiscplinary Research
 
 ## Abstract
 
@@ -22,10 +20,10 @@ The empirical setting is the CLIMB project (Climate-Induced Migration in Africa 
 
 The paper makes four contributions:
 
-1. It reconstructs three generations of a climate-cube workflow and makes explicit the design assumptions behind each, including a common misconception about "on-the-fly" processing.
-2. It situates OPeNDAP among the main alternative access paradigms — bulk download, server-side subsetting, cloud-native object storage, catalogue-driven access and hosted platforms — through a short targeted review.
-3. It presents a portable, containerised benchmark that isolates the access method by holding sources, grid, region, storage format and concurrency constant, and an evaluation framework with eight criteria.
-4. It shows how the resulting cube connects to a climate–mobility application, and what that connection requires of the data layer.
+1.  It reconstructs three generations of a climate-cube workflow and makes explicit the design assumptions behind each, including a common misconception about "on-the-fly" processing.
+2.  It situates OPeNDAP among the main alternative access paradigms — bulk download, server-side subsetting, cloud-native object storage, catalogue-driven access and hosted platforms — through a short targeted review.
+3.  It presents a portable, containerised benchmark that isolates the access method by holding sources, grid, region, storage format and concurrency constant, and an evaluation framework with eight criteria.
+4.  It shows how the resulting cube connects to a climate–mobility application, and what that connection requires of the data layer.
 
 The argument is not that OPeNDAP is faster in every case. It is that, for providers who keep authoritative data as NetCDF behind authenticated servers and for users who need small regions of large grids, protocol-level subsetting changes the unit of work from "files" to "questions". That change has consequences for storage, provenance and interdisciplinary collaboration that matter as much as speed.
 
@@ -74,7 +72,7 @@ Google Earth Engine combines a petabyte catalogue with server-side computation, 
 The paradigms differ mainly in where subsetting happens and what the user must store.
 
 | Paradigm | Where subsetting happens | What the user stores | Provider requirement | Typical tools | Main weakness for regional cubes |
-| --- | --- | --- | --- | --- | --- |
+|------------|------------|------------|------------|------------|------------|
 | Bulk download | Client, after full transfer | Raw + interim + final copies | File server only | wget, curl, CDO, NCO, GDAL | Transfers and stores mostly unused data |
 | Stream-and-clip | Client, in temporary space | Final subset only | File server only | requests, xarray, CDO | Still transfers full files; peak disk and memory per file |
 | OPeNDAP / DAP4 | Server, before transfer | Final subset only | THREDDS or Hyrax | pydap, netCDF-C, xarray | Server dependence, latency, response limits |
@@ -93,7 +91,7 @@ Three requirements follow for the climate side. First, transparency: social scie
 
 Each generation moved the point at which unwanted data are discarded closer to the source. The first discarded nothing; the second discarded data after transfer; the third never transfers them. A fourth generation, now being built, turns the derived cube itself into a queryable service.
 
-&#91;embedded content: Four generations of the Senegal climate-cube workflow\]
+\[embedded content: Four generations of the Senegal climate-cube workflow\]
 
 Only Generation 3 cuts the area of interest on the provider's server; Generations 1 and 2 transfer the whole Meteosat disk first. Dashed boxes are planned.
 
@@ -140,7 +138,7 @@ The current pipeline is a small, open Python package (`lsa_dap4_portable`) that 
 The pilot uses three products from the EUMETSAT Satellite Application Facility on Land Surface Analysis (LSA SAF), derived from SEVIRI on Meteosat Second Generation (Trigo et al. 2011). They were chosen because each captures a pathway through which climate can affect rural livelihoods in Senegal.
 
 | Product | LSA SAF code | Variable meaning | Relevance to mobility | Native coverage |
-| --- | --- | --- | --- | --- |
+|---------------|---------------|---------------|---------------|---------------|
 | FAPAR | MDFAPAR | Fraction of absorbed photosynthetically active radiation | Vegetation productivity, crop and pasture condition | MSG full disk, daily |
 | LAI | MDLAI | Leaf area index | Canopy density, agricultural season progress | MSG full disk, daily |
 | METREF | METREF | Reference evapotranspiration | Atmospheric water demand, drought stress | MSG full disk, daily |
@@ -159,20 +157,29 @@ Before any benchmark, the `probe` command requests each dataset's `.dmr` documen
 
 All four methods end in the same function, which selects the scientific variable, slices it to the bounding box using the actual coordinate order (MSG products store latitude descending), drops singleton dimensions, renames axes to `latitude` and `longitude`, and loads the result into memory as float32. What differs is how the data reach that function:
 
-1. **wget**: GNU wget writes the full file to a private temporary directory; CDO clips it with `sellonlatbox`; xarray reads the clip. Credentials are passed through a temporary, permission-restricted wgetrc file rather than command-line arguments.
-2. **http-cdo**: Python `requests` streams the full file to temporary disk in 1 MiB blocks; CDO clips it; xarray reads the clip.
-3. **http**: as above, but xarray opens the full temporary file with the h5netcdf engine and selects the bounding box itself, removing CDO.
-4. **dap4**: xarray opens a `dap4://` URL with the pydap engine using an authenticated session. Coordinates are read first; the selection is translated into index ranges; only the subset is requested from the server. No temporary file is created.
+1.  **wget**: GNU wget writes the full file to a private temporary directory; CDO clips it with `sellonlatbox`; xarray reads the clip. Credentials are passed through a temporary, permission-restricted wgetrc file rather than command-line arguments.
+2.  **http-cdo**: Python `requests` streams the full file to temporary disk in 1 MiB blocks; CDO clips it; xarray reads the clip.
+3.  **http**: as above, but xarray opens the full temporary file with the h5netcdf engine and selects the bounding box itself, removing CDO.
+4.  **dap4**: xarray opens a `dap4://` URL with the pydap engine using an authenticated session. Coordinates are read first; the selection is translated into index ranges; only the subset is requested from the server. No temporary file is created.
 
 Methods 3 and 4 form the cleanest comparison, because they share the same Python stack and differ only in whether subsetting happens before or after transfer. Methods 1 and 2 reproduce the legacy pipelines for context. For the DAP4 path, the expected reduction in transferred array data is set by the ratio of the regional window to the full grid:
 
-```latex
+``` latex
 R = 1 - \frac{n_{lat}^{AOI} \cdot n_{lon}^{AOI}}{N_{lat} \cdot N_{lon}}
 ```
 
 where n are the numbers of grid cells inside the bounding box and N those of the full product grid. Metadata, coordinate arrays and protocol overhead are added on top, and compression on both sides means the ratio is an upper bound on byte savings rather than an exact figure. Measured transfer should be reported alongside it (Section 5).
 
-### 4.4 Cube structure
+| Metric | Manual PyDAP + Xarray | Native Xarray | Native datastore |
+|----|----|----|----|
+| Metadata/opening time | 0.25–0.45 s | 5.69 s | 0.23 s for metadata |
+| Regional retrieval | 0.37–0.55 s | 0.82 s | 0.59 s |
+| Total execution | 1.34–1.74 s | 6.53 s | **1.62 s** |
+| Lazy raster access | No | Yes | Yes |
+| Automatic CF decoding | Manual invocation | Yes | Yes |
+| Source metadata preservation | Partial | Yes | Yes |
+| Dask integration | After retrieval | Native | Native |
+| Control over PyDAP | High | Moderate | High |
 
 The output is a Zarr v3 store (`cube.zarr`) with one group per product, each holding native-resolution coordinates and a three-dimensional `data` array with dimensions `(time, latitude, longitude)`. Default encoding settings are float32, Zstandard compression at level 5, inner chunks of (1, 128, 128) and shards of (8, 256, 256), with NaN as fill value. Time is stored as days since 1970-01-01 on the proleptic Gregorian calendar, and source units, long names and standard names are copied into array attributes.
 
@@ -202,8 +209,8 @@ A fair comparison changes one thing at a time: here, only the access method. The
 
 Eight criteria cover the technical and the interdisciplinary sides of the choice. The first five are measured; the last three are assessed against documented properties of each workflow.
 
-| # | Criterion | Measure | How obtained |
-| --- | --- | --- | --- |
+| \# | Criterion | Measure | How obtained |
+|------------------|------------------|------------------|------------------|
 | C1 | Wall time | Seconds per run; read and write time separately | `time.perf_counter` around read and write batches |
 | C2 | Transferred volume | Bytes received from the provider | Network counters or proxy logs (to be added; see 5.4) |
 | C3 | Temporary storage | Peak MiB in the run's temporary directory | Sampled every 50 ms |
@@ -226,7 +233,7 @@ Each run writes `metrics.json`; a summary script collates all runs into `summary
 The table below summarises how the three generations should compare on each criterion, based on their design. It states directions, not measured magnitudes, and the benchmark exists to test it.
 
 | Criterion | Gen 1: download + keep all | Gen 2: stream + clip | Gen 3: DAP4 subset |
-| --- | --- | --- | --- |
+|------------------|------------------|------------------|------------------|
 | C1 Wall time | Long; full transfers plus CDO steps | Long; full transfers, fewer stored steps | Expected shorter for small AOIs; latency-bound per request |
 | C2 Transferred volume | Full files | Full files | Regional subset plus metadata |
 | C3 Temporary storage | None separate; raw tier is permanent | One full file per worker at peak | Near zero |
@@ -255,9 +262,9 @@ The cube's purpose in CLIMB is to supply climate indicators that can be joined t
 
 Mobility data are rarely gridded. They arrive as counts or flows between administrative units, as survey records geocoded to villages or districts, or as aggregated indicators from mobile networks. The climate cube must therefore be summarised to those units. The pipeline supports this in three steps:
 
-1. **Spatial aggregation.** Administrative boundaries for Senegal are intersected with the cube grid, and each unit receives zonal statistics (mean, and where meaningful, percentiles or the share of pixels under a threshold) for FAPAR, LAI and METREF. Because the GeoParquet index stores footprints in EPSG:4326, the same spatial join logic applies to the index and to the boundaries.
-2. **Temporal alignment.** Daily values are aggregated to the time step of the mobility data, such as weeks, months or agricultural seasons. In Senegal the rainy season, roughly June to October, structures both crop outcomes and seasonal labour migration (Lalou and Delaunay 2017), so seasonal windows and lags are more informative than calendar years.
-3. **Anomalies.** Indicators are expressed as departures from a reference climatology for the same unit and calendar period, for example standardised anomalies of FAPAR during the growing season. This separates unusual conditions from the normal geography of the Sahel–Sudanian gradient.
+1.  **Spatial aggregation.** Administrative boundaries for Senegal are intersected with the cube grid, and each unit receives zonal statistics (mean, and where meaningful, percentiles or the share of pixels under a threshold) for FAPAR, LAI and METREF. Because the GeoParquet index stores footprints in EPSG:4326, the same spatial join logic applies to the index and to the boundaries.
+2.  **Temporal alignment.** Daily values are aggregated to the time step of the mobility data, such as weeks, months or agricultural seasons. In Senegal the rainy season, roughly June to October, structures both crop outcomes and seasonal labour migration (Lalou and Delaunay 2017), so seasonal windows and lags are more informative than calendar years.
+3.  **Anomalies.** Indicators are expressed as departures from a reference climatology for the same unit and calendar period, for example standardised anomalies of FAPAR during the growing season. This separates unusual conditions from the normal geography of the Sahel–Sudanian gradient.
 
 The resulting table has one row per unit and period, with climate indicators as columns. It can be joined directly to the mobility table on the same keys.
 
@@ -366,6 +373,6 @@ VirtualiZarr developers (2025). VirtualiZarr documentation. [virtualizarr.readth
 
 Wilkinson, M. D., Dumontier, M., Aalbersberg, I. J. et al. (2016). The FAIR Guiding Principles for scientific data management and stewardship. *Scientific Data*, 3, 160018. doi:10.1038/sdata.2016.18
 
-Software: xarray (Hoyer and Hamman 2017, *Journal of Open Research Software*, 5(1), 10), pydap, zarr-python v3, Icechunk, GeoPandas, uv. Code: [github.com/khizerzakir/lsa\_dap4\_portable](https://github.com/khizerzakir/lsa_dap4_portable)
+Software: xarray (Hoyer and Hamman 2017, *Journal of Open Research Software*, 5(1), 10), pydap, zarr-python v3, Icechunk, GeoPandas, uv. Code: [github.com/khizerzakir/lsa_dap4_portable](https://github.com/khizerzakir/lsa_dap4_portable)
 
 *Check before submission:* Schulzweida (2023) DOI and version, STAC citation form, and the full author lists marked "et al." should be verified against the target journal's style.

@@ -1,0 +1,16 @@
+pydap==3.5.11
+xarray>=2026.1
+numpy
+pandas
+requests
+python-dotenv
+pyyaml
+dask[array]
+netCDF4
+h5netcdf
+zarr>=3,<4
+tqdm
+psutil
+fastapi
+uvicorn
+pytest

@@ -1,0 +1,15 @@
+bbox: [-17.3, 12.2, -11.2, 16.8]
+method: datastore
+batch_size: 31
+output_dir: output
+request_pause: 0.5
+products:
+  FAPAR:
+    path: MSG/MDFAPAR/NETCDF/
+    prefix: NETCDF4_LSASAF_MSG_FAPAR_MSG-Disk
+    frequency: D
+    variables: [FAPAR]
+    # local: data/fapar.zarr
+    # local_bbox: [-17.3, 12.2, -11.2, 16.8]
+# Configure additional products only after checking official filenames,
+# frequencies, variable names and grids. Dates are inclusive UTC slots.
