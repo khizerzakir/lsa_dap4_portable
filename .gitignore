@@ -1,5 +1,27 @@
+# Credentials
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.netrc
+**/.netrc
+# Environments / cache
 .venv/
-runs/
+**/.venv/
 __pycache__/
+**/__pycache__/
+.pytest_cache/
+*.pyc
+# Generated scientific outputs
+runs/
+**/runs/
+**/output/
+**/public/*.nc
+**/data/
+*.zarr/
+*.nc
+*.jsonl
+*.tmp.nc
 sample.nc

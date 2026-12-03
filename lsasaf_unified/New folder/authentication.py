@@ -17,7 +17,15 @@ def quote(s):
 
 @contextmanager
 def auth_scope(env_file='.env'):
-    load_dotenv(env_file)
+    env_path = Path(env_file)
+    # The unified package may live inside the original repo, while the user's
+    # existing .env remains at the repo root. Prefer the explicit path.
+    if env_path.is_file():
+        load_dotenv(env_path)
+    elif env_path.name == '.env' and (env_path.parent.parent / '.env').is_file():
+        load_dotenv(env_path.parent.parent / '.env')
+    else:
+        load_dotenv(env_path)
     # A provisioned NETRC is useful for production and distributed workers.
     if os.environ.get('NETRC'):
         yield

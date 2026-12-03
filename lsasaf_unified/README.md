@@ -133,3 +133,35 @@ statistics, batch boundaries and netrc handling. Original portable pilot retaine
 experiments/legacy_portable.zip for historical HTTP/CDO/Icechunk experiments only.
 The production reader and benchmark require an authenticated live test; the local
 build environment lacks PyDAP, Dask, Zarr and h5netcdf, so those paths were not run.
+
+
+## Dashboard, publication and updated architecture (Dec 2026)
+
+The independent `Zarr-VIZ` frontend is *not* modified by this repository.
+Use `dashboard_api.py` for small JSON point/time-series/statistics responses;
+use HTTP(S) Zarr directly in CarbonPlan/MapLibre for raster map layers.
+
+```bash
+# From lsasaf_unified/ with a configured .env in this folder or its parent
+uv run --no-project uvicorn dashboard_api:app --workers 1 --port 8000
+uv run --no-project python catalog.py --id sahel-fapar --title 'Sahel FAPAR' \
+  --variable FAPAR --zarr-url 'https://YOUR-SERVER/zarr/fapar.zarr' \
+  --out catalog.json
+```
+
+For OPeNDAP, first export *one* publication dataset from an existing local
+Zarr cube, then publish that `.nc` through Hyrax on an authorised VM:
+
+```bash
+uv run --no-project python publish.py data/fapar.zarr public/fapar_200402.nc \
+  --variable FAPAR --start 2004-02-01 --end 2004-02-29 \
+  --bbox -17.3 12.2 -11.2 16.8
+```
+
+Read [docs/DASHBOARD.md](docs/DASHBOARD.md),
+[docs/PUBLISHING.md](docs/PUBLISHING.md), and
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+Zarr and DAP4 are independent access protocols; exposing DAP4 from Zarr
+requires a compatible server/adapter or a small NetCDF publication copy.
+There is no established provider-independent direct DAP4-to-VirtualiZarr
+transformation in this prototype.
